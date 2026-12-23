@@ -1,0 +1,696 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101821">
+  <title>Simulator IoT MQTT</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #e8eef5;
+      background: #101821;
+      font-synthesis: none;
+      --muted: #91a1b3;
+      --line: #2a3948;
+      --panel: #18232e;
+      --accent: #56d6b0;
+      --blue: #70b8ff;
+      --red: #ff7d83;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-width: 320px; min-height: 100vh; background: radial-gradient(ellipse at 80% -20%, #20374a 0, transparent 48rem), #101821; }
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+    button:disabled, input:disabled { cursor: not-allowed; opacity: .48; }
+    .page { width: min(1050px, calc(100% - 36px)); margin: 0 auto; padding: 38px 0 28px; }
+    header { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; margin-bottom: 24px; }
+    .kicker { margin: 0 0 8px; color: var(--accent); font-size: 10px; font-weight: 750; letter-spacing: .16em; text-transform: uppercase; }
+    h1 { margin: 0; font-size: clamp(24px, 4vw, 34px); letter-spacing: -.045em; }
+    .subtitle { margin: 8px 0 0; color: var(--muted); font-size: 13px; }
+    .connection-state { display: inline-flex; align-items: center; gap: 9px; margin-top: 6px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 999px; color: #c1ccda; font-size: 12px; white-space: nowrap; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #e0ad5a; box-shadow: 0 0 12px #e0ad5a66; }
+    .dot.connected { background: var(--accent); box-shadow: 0 0 12px #56d6b066; }
+    .dot.disconnected { background: var(--red); box-shadow: 0 0 12px #ff7d8366; }
+    .panel { padding: 19px; border: 1px solid var(--line); border-radius: 14px; background: linear-gradient(145deg, #1a2733, var(--panel)); box-shadow: 0 12px 32px #0000001c; }
+    .connection-panel { margin-bottom: 15px; }
+    .panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+    h2 { margin: 0; font-size: 15px; letter-spacing: -.015em; }
+    .section-number { color: #657789; font-size: 11px; font-weight: 700; }
+    .connect-grid { display: grid; grid-template-columns: minmax(220px, 2fr) minmax(105px, .7fr) minmax(185px, 1.2fr) auto; align-items: end; gap: 12px; }
+    label { display: block; margin-bottom: 7px; color: #aab8c7; font-size: 11px; font-weight: 600; }
+    input { width: 100%; min-width: 0; padding: 10px 11px; border: 1px solid #354657; border-radius: 8px; outline: none; background: #111a23; color: #e8eef5; font-size: 12px; }
+    input:focus { border-color: #56b8a5; box-shadow: 0 0 0 3px #56d6b015; }
+    .client-input { display: flex; gap: 6px; }
+    .client-input input { flex: 1; }
+    .icon-button { flex: 0 0 38px; padding: 9px 0; border: 1px solid #354657; border-radius: 8px; background: #202e3a; color: #c5d2df; font-size: 15px; }
+    .actions { display: flex; gap: 7px; }
+    .button { min-height: 38px; padding: 9px 13px; border: 1px solid #3a4b5c; border-radius: 8px; background: #22313e; color: #eaf1f8; font-size: 11px; font-weight: 700; white-space: nowrap; transition: background .15s, border-color .15s; }
+    .button:hover:not(:disabled) { background: #2b3d4c; border-color: #526a7c; }
+    .button.primary { border-color: #36b993; background: #168568; color: #f2fffb; }
+    .button.primary:hover:not(:disabled) { background: #1b9977; }
+    .button.danger { border-color: #6e4148; background: #39262b; color: #ffc4c5; }
+    .connection-hint { margin: 12px 0 0; color: #718397; font-size: 10px; line-height: 1.6; overflow-wrap: anywhere; }
+    .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+    .topic-row { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 8px; }
+    .sensor-control { display: grid; grid-template-columns: 1fr 100px; gap: 13px; align-items: center; margin: 17px 0 14px; }
+    .range-wrap label { display: flex; justify-content: space-between; gap: 8px; }
+    .range-wrap label span { color: var(--blue); font-variant-numeric: tabular-nums; }
+    input[type="range"] { height: 6px; padding: 0; border: 0; border-radius: 99px; appearance: none; background: #344657; accent-color: var(--accent); }
+    input[type="range"]::-webkit-slider-thumb { width: 16px; height: 16px; appearance: none; border: 3px solid #17232d; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+    input[type="range"]::-moz-range-thumb { width: 12px; height: 12px; border: 3px solid #17232d; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+    .unit-input { display: flex; align-items: center; gap: 7px; }
+    .unit-input input { text-align: right; }
+    .unit-input span { color: var(--muted); font-size: 12px; }
+    .publisher-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .publisher-actions .button { flex: 1; }
+    .auto-note { margin: 11px 0 0; color: #718397; font-size: 10px; }
+    .subscriber-top { display: flex; align-items: center; gap: 8px; margin-top: 17px; padding: 11px 12px; border: 1px solid #2e3e4d; border-radius: 9px; background: #121b24; }
+    .lwt-dot { width: 8px; height: 8px; border-radius: 50%; background: #78889a; }
+    .lwt-dot.online { background: var(--accent); box-shadow: 0 0 10px #56d6b066; }
+    .lwt-dot.offline { background: var(--red); box-shadow: 0 0 10px #ff7d8366; }
+    .lwt-label { color: #c5d0dc; font-size: 11px; }
+    .lwt-value { margin-left: auto; color: var(--muted); font-size: 10px; font-weight: 700; text-transform: uppercase; }
+    .topic-preview { margin: 7px 0 0; color: #718397; font-size: 10px; overflow-wrap: anywhere; }
+    .chart-panel { margin-top: 15px; }
+    .chart-heading { align-items: flex-end; }
+    .chart-summary { display: flex; align-items: baseline; gap: 12px; }
+    .chart-latest { color: var(--accent); font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .chart-count { color: #718397; font-size: 10px; }
+    .chart-wrap { position: relative; width: 100%; height: 270px; }
+    #temperatureChart { display: block; width: 100%; height: 100%; }
+    .chart-hint { margin: 9px 0 0; color: #718397; font-size: 10px; line-height: 1.6; }
+    .log-panel { margin-top: 15px; padding-bottom: 12px; }
+    .log-toolbar { display: flex; align-items: center; gap: 8px; }
+    .log-toolbar .button { min-height: 30px; padding: 6px 9px; font-size: 10px; }
+    .log-count { color: #718397; font-size: 10px; }
+    .log { display: flex; flex-direction: column; gap: 1px; min-height: 132px; max-height: 270px; overflow: auto; padding: 8px; border: 1px solid #263541; border-radius: 9px; background: #101820; scrollbar-color: #3a4b5c transparent; }
+    .log-row { display: grid; grid-template-columns: 70px 48px minmax(100px, 1fr) minmax(90px, 1.4fr); gap: 9px; padding: 7px 5px; border-bottom: 1px solid #202c36; color: #b7c3d0; font: 10px ui-monospace, SFMono-Regular, Consolas, monospace; }
+    .log-row:last-child { border-bottom: 0; }
+    .log-time { color: #718397; }
+    .log-kind { color: var(--accent); }
+    .log-kind.sent { color: var(--blue); }
+    .log-topic, .log-message { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .log-message { color: #8fa0b0; }
+    .empty-log { margin: auto; padding: 26px 8px; color: #67798b; text-align: center; font-size: 11px; }
+    footer { margin-top: 16px; color: #718397; font-size: 10px; line-height: 1.6; text-align: center; }
+    @media (max-width: 780px) {
+      .page { width: min(620px, calc(100% - 28px)); padding-top: 26px; }
+      .connect-grid { grid-template-columns: 1fr 100px; }
+      .client-field { grid-column: 1; }
+      .connect-actions { grid-column: 2; grid-row: 2; }
+      .connect-actions .button { padding-inline: 9px; }
+      .cards { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 460px) {
+      .page { width: calc(100% - 22px); padding-top: 21px; }
+      header { gap: 8px; }
+      .connection-state { padding: 8px 9px; font-size: 10px; }
+      .panel { padding: 15px; }
+      .connect-grid { grid-template-columns: 1fr 88px; gap: 10px; }
+      .connect-actions .button { font-size: 10px; }
+      .chart-wrap { height: 220px; }
+      .chart-summary { display: block; text-align: right; }
+      .chart-latest { font-size: 16px; }
+      .log-row { grid-template-columns: 53px 40px minmax(65px, 1fr) minmax(70px, 1.2fr); gap: 5px; font-size: 9px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header>
+      <div>
+        <p class="kicker">Browser MQTT Workbench</p>
+        <h1>Simulator IoT</h1>
+        <p class="subtitle">Kirim data sensor, pantau topik, dan uji kontrol relay lewat MQTT WebSocket.</p>
+      </div>
+      <div class="connection-state" aria-live="polite">
+        <span id="connectionDot" class="dot"></span>
+        <span id="connectionLabel">Belum terhubung</span>
+      </div>
+    </header>
+
+    <section class="panel connection-panel" aria-labelledby="connectionTitle">
+      <div class="panel-heading">
+        <h2 id="connectionTitle">Koneksi broker</h2>
+        <span class="section-number">01 / CONNECT</span>
+      </div>
+      <div class="connect-grid">
+        <div>
+          <label for="brokerUrl">Broker WebSocket URL</label>
+          <input id="brokerUrl" type="url" value="wss://broker.emqx.io:8084/mqtt" spellcheck="false" autocomplete="url">
+        </div>
+        <div>
+          <label for="brokerPort">Port</label>
+          <input id="brokerPort" type="number" min="1" max="65535" value="8084" inputmode="numeric">
+        </div>
+        <div class="client-field">
+          <label for="clientId">Client ID</label>
+          <div class="client-input">
+            <input id="clientId" type="text" maxlength="64" spellcheck="false">
+            <button id="randomClient" class="icon-button" type="button" title="Buat Client ID acak" aria-label="Buat Client ID acak">⟳</button>
+          </div>
+        </div>
+        <div class="actions connect-actions">
+          <button id="connectButton" class="button primary" type="button">Connect</button>
+          <button id="disconnectButton" class="button danger" type="button" disabled>Disconnect</button>
+        </div>
+      </div>
+      <p class="connection-hint">Default: <code>wss://broker.emqx.io:8084/mqtt</code>. Alternatif: <code>wss://test.mosquitto.org:8081</code> (jika endpoint WebSocket tersedia). Port akan menggantikan port pada URL. Broker publik dapat dibaca siapa saja; jangan kirim data sensitif.</p>
+    </section>
+
+    <div class="cards">
+      <section class="panel" aria-labelledby="publisherTitle">
+        <div class="panel-heading">
+          <h2 id="publisherTitle">Publisher · uji sensor</h2>
+          <span class="section-number">02 / PUBLISH</span>
+        </div>
+        <div>
+          <label for="publishTopic">Topik suhu</label>
+          <input id="publishTopic" type="text" value="lab-iot/nama/suhu" spellcheck="false">
+        </div>
+        <div class="sensor-control">
+          <div class="range-wrap">
+            <label for="temperatureRange">Nilai suhu <span id="temperatureValue">25.0 °C</span></label>
+            <input id="temperatureRange" type="range" min="-10" max="60" step="0.1" value="25">
+          </div>
+          <div class="unit-input">
+            <input id="temperatureInput" type="number" min="-10" max="60" step="0.1" value="25.0" aria-label="Nilai suhu Celsius">
+            <span>°C</span>
+          </div>
+        </div>
+        <div class="publisher-actions">
+          <button id="publishOnce" class="button primary" type="button" disabled>Kirim Sekali</button>
+          <button id="autoPublish" class="button" type="button" disabled>Auto-Publish · 3 dtk</button>
+        </div>
+        <p class="auto-note">Payload JSON: <code>{"suhu": 25, "ts": 1730000000000}</code>. Browser tidak dapat membaca sensor suhu CPU laptop secara langsung.</p>
+      </section>
+
+      <section class="panel" aria-labelledby="subscriberTitle">
+        <div class="panel-heading">
+          <h2 id="subscriberTitle">Subscriber &amp; kontrol</h2>
+          <span class="section-number">03 / SUBSCRIBE</span>
+        </div>
+        <div class="topic-row">
+          <div>
+            <label for="subscribeTopic">Topik wildcard</label>
+            <input id="subscribeTopic" type="text" value="lab-iot/nama/#" spellcheck="false">
+          </div>
+          <button id="subscribeButton" class="button" type="button" disabled>Subscribe</button>
+        </div>
+        <p class="topic-preview">Topik relay: <code id="relayTopicLabel">lab-iot/nama/relay/set</code></p>
+        <div class="subscriber-top" aria-live="polite">
+          <span id="lwtDot" class="lwt-dot"></span>
+          <span class="lwt-label">Status LWT</span>
+          <span id="lwtValue" class="lwt-value">menunggu status</span>
+        </div>
+        <p class="topic-preview">Memantau status pada <code id="statusTopicLabel">lab-iot/nama/status</code>.</p>
+        <div class="publisher-actions" style="margin-top: 13px">
+          <button id="relayOn" class="button" type="button" disabled>Relay ON</button>
+          <button id="relayOff" class="button" type="button" disabled>Relay OFF</button>
+        </div>
+      </section>
+    </div>
+
+    <section class="panel chart-panel" aria-labelledby="chartTitle">
+      <div class="panel-heading chart-heading">
+        <div>
+          <p class="kicker">LIVE SUBSCRIBER</p>
+          <h2 id="chartTitle">Grafik suhu real-time</h2>
+        </div>
+        <div class="chart-summary">
+          <span id="chartLatest" class="chart-latest">--.- °C</span>
+          <span id="chartCount" class="chart-count">0 data</span>
+        </div>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="temperatureChart" aria-label="Grafik suhu dari pesan MQTT yang diterima" role="img"></canvas>
+      </div>
+      <p class="chart-hint">Grafik diperbarui saat subscriber menerima payload <code>{"suhu": 25, "ts": 1730000000000}</code>, <code>{"temperature": 25}</code>, atau angka mentah pada topik suhu.</p>
+    </section>
+
+    <section class="panel log-panel" aria-labelledby="logTitle">
+      <div class="panel-heading">
+        <h2 id="logTitle">Log pesan real-time</h2>
+        <div class="log-toolbar">
+          <span id="logCount" class="log-count">0 pesan</span>
+          <button id="clearLog" class="button" type="button">Bersihkan</button>
+        </div>
+      </div>
+      <div id="messageLog" class="log" role="log" aria-live="polite">
+        <div class="empty-log">Pesan MQTT akan tampil di sini setelah terhubung.</div>
+      </div>
+    </section>
+    <footer>Simulator berjalan di browser. MQTT.js dimuat dari CDN saat halaman dibuka; koneksi broker memerlukan internet dan dukungan WebSocket Secure. Sensor termal laptop memerlukan publisher lokal yang dapat membacanya.</footer>
+  </main>
+
+  <script src="https://unpkg.com/mqtt@5.10.4/dist/mqtt.min.js"></script>
+  <script>
+    (() => {
+      "use strict";
+
+      const $ = (id) => document.getElementById(id);
+      const brokerUrlInput = $("brokerUrl");
+      const brokerPortInput = $("brokerPort");
+      const clientIdInput = $("clientId");
+      const publishTopicInput = $("publishTopic");
+      const subscribeTopicInput = $("subscribeTopic");
+      const temperatureRange = $("temperatureRange");
+      const temperatureInput = $("temperatureInput");
+      const MAX_LOG_ROWS = 150;
+      const MAX_CHART_POINTS = 60;
+      let client = null;
+      let autoTimer = null;
+      let logRows = 0;
+      let lwtState = "menunggu status";
+      const chartSamples = [];
+      const chartCanvas = $("temperatureChart");
+      const chartContext = chartCanvas.getContext("2d");
+
+      function makeClientId() {
+        return "websim-" + Math.random().toString(16).slice(2, 12);
+      }
+
+      clientIdInput.value = makeClientId();
+
+      function setConnectionState(state, label) {
+        $("connectionDot").className = "dot " + state;
+        $("connectionLabel").textContent = label;
+      }
+
+      function setConnected(connected) {
+        $("connectButton").disabled = connected;
+        $("disconnectButton").disabled = !connected;
+        $("publishOnce").disabled = !connected;
+        $("autoPublish").disabled = !connected;
+        $("subscribeButton").disabled = !connected;
+        $("relayOn").disabled = !connected;
+        $("relayOff").disabled = !connected;
+        brokerUrlInput.disabled = connected;
+        brokerPortInput.disabled = connected;
+        clientIdInput.disabled = connected;
+        if (!connected) stopAutoPublish();
+      }
+
+      function addLog(kind, topic, message, sent) {
+        const log = $("messageLog");
+        const empty = log.querySelector(".empty-log");
+        if (empty) empty.remove();
+
+        const row = document.createElement("div");
+        row.className = "log-row";
+        const time = document.createElement("span");
+        time.className = "log-time";
+        time.textContent = new Date().toLocaleTimeString("id-ID");
+        const direction = document.createElement("span");
+        direction.className = "log-kind" + (sent ? " sent" : "");
+        direction.textContent = kind;
+        const topicCell = document.createElement("span");
+        topicCell.className = "log-topic";
+        topicCell.title = topic;
+        topicCell.textContent = topic;
+        const messageCell = document.createElement("span");
+        messageCell.className = "log-message";
+        messageCell.title = message;
+        messageCell.textContent = message;
+        row.append(time, direction, topicCell, messageCell);
+        log.append(row);
+        logRows += 1;
+
+        while (logRows > MAX_LOG_ROWS) {
+          log.firstElementChild.remove();
+          logRows -= 1;
+        }
+        $("logCount").textContent = logRows + " pesan";
+        log.scrollTop = log.scrollHeight;
+      }
+
+      function setLwt(value, topic) {
+        if (topic !== getBaseTopic() + "/status") return;
+        const normalized = value.trim().toLowerCase();
+        if (normalized !== "online" && normalized !== "offline") return;
+        lwtState = normalized;
+        $("lwtValue").textContent = normalized;
+        $("lwtDot").className = "lwt-dot " + normalized;
+      }
+
+      function parseTemperature(topic, message) {
+        let payload;
+        try {
+          payload = JSON.parse(message);
+        } catch {
+          payload = null;
+        }
+
+        let value;
+        let rawTimestamp;
+        if (payload && typeof payload === "object" && !Array.isArray(payload)) {
+          for (const key of ["suhu", "temperature", "temp", "temp_c", "celsius"]) {
+            if (payload[key] !== undefined) {
+              value = Number(payload[key]);
+              break;
+            }
+          }
+          rawTimestamp = payload.ts ?? payload.timestamp;
+        } else if (typeof payload === "number") {
+          value = payload;
+        } else if (/(^|\/)(suhu|temp|temperature)(\/|$)/i.test(topic)) {
+          value = Number(message.trim());
+        }
+
+        if (!Number.isFinite(value) || value < -100 || value > 200) return null;
+
+        let timestamp = Date.now();
+        if (typeof rawTimestamp === "number" && Number.isFinite(rawTimestamp)) {
+          timestamp = rawTimestamp < 100000000000 ? rawTimestamp * 1000 : rawTimestamp;
+        } else if (typeof rawTimestamp === "string") {
+          const parsed = Date.parse(rawTimestamp);
+          if (Number.isFinite(parsed)) timestamp = parsed;
+        }
+        return { value, timestamp };
+      }
+
+      function drawTemperatureChart() {
+        const bounds = chartCanvas.getBoundingClientRect();
+        if (!bounds.width || !bounds.height) return;
+
+        const scale = Math.min(window.devicePixelRatio || 1, 2);
+        const pixelWidth = Math.round(bounds.width * scale);
+        const pixelHeight = Math.round(bounds.height * scale);
+        if (chartCanvas.width !== pixelWidth || chartCanvas.height !== pixelHeight) {
+          chartCanvas.width = pixelWidth;
+          chartCanvas.height = pixelHeight;
+        }
+        chartContext.setTransform(scale, 0, 0, scale, 0, 0);
+        chartContext.clearRect(0, 0, bounds.width, bounds.height);
+
+        const left = 48;
+        const right = bounds.width - 12;
+        const top = 12;
+        const bottom = bounds.height - 30;
+        const plotWidth = right - left;
+        const plotHeight = bottom - top;
+        chartContext.font = "10px ui-monospace, SFMono-Regular, Consolas, monospace";
+
+        if (chartSamples.length === 0) {
+          chartContext.fillStyle = "#718397";
+          chartContext.textAlign = "center";
+          chartContext.fillText("Menunggu data suhu dari MQTT...", bounds.width / 2, bounds.height / 2);
+          return;
+        }
+
+        const values = chartSamples.map((sample) => sample.value);
+        const minValue = Math.floor((Math.min(...values) - 1) / 5) * 5;
+        const maxValue = Math.ceil((Math.max(...values) + 1) / 5) * 5;
+        const valueRange = Math.max(maxValue - minValue, 5);
+
+        chartContext.lineWidth = 1;
+        chartContext.textAlign = "right";
+        chartContext.textBaseline = "middle";
+        for (let step = 0; step <= 4; step += 1) {
+          const y = top + (plotHeight * step) / 4;
+          const value = maxValue - (valueRange * step) / 4;
+          chartContext.strokeStyle = "#293945";
+          chartContext.beginPath();
+          chartContext.moveTo(left, y);
+          chartContext.lineTo(right, y);
+          chartContext.stroke();
+          chartContext.fillStyle = "#8192a3";
+          chartContext.fillText(value.toFixed(0), left - 8, y);
+        }
+
+        const pointX = (index) => chartSamples.length === 1
+          ? left + plotWidth / 2
+          : left + (plotWidth * index) / (chartSamples.length - 1);
+        const pointY = (value) => bottom - ((value - minValue) / valueRange) * plotHeight;
+        chartContext.strokeStyle = "#56d6b0";
+        chartContext.lineWidth = 2;
+        chartContext.lineJoin = "round";
+        chartContext.lineCap = "round";
+        chartContext.beginPath();
+        chartSamples.forEach((sample, index) => {
+          const x = pointX(index);
+          const y = pointY(sample.value);
+          if (index === 0) chartContext.moveTo(x, y);
+          else chartContext.lineTo(x, y);
+        });
+        chartContext.stroke();
+
+        const lastIndex = chartSamples.length - 1;
+        const lastX = pointX(lastIndex);
+        const lastY = pointY(chartSamples[lastIndex].value);
+        chartContext.fillStyle = "#56d6b0";
+        chartContext.beginPath();
+        chartContext.arc(lastX, lastY, 4, 0, Math.PI * 2);
+        chartContext.fill();
+
+        const labelIndexes = [...new Set([0, Math.floor(lastIndex / 2), lastIndex])];
+        chartContext.fillStyle = "#8192a3";
+        chartContext.textBaseline = "alphabetic";
+        labelIndexes.forEach((index, labelIndex) => {
+          const sample = chartSamples[index];
+          const label = new Date(sample.timestamp).toLocaleTimeString("id-ID");
+          chartContext.textAlign = labelIndex === 0 ? "left" : labelIndex === labelIndexes.length - 1 ? "right" : "center";
+          chartContext.fillText(label, pointX(index), bounds.height - 8);
+        });
+      }
+
+      function recordTemperature(topic, message) {
+        const reading = parseTemperature(topic, message);
+        if (!reading) return;
+
+        chartSamples.push(reading);
+        if (chartSamples.length > MAX_CHART_POINTS) chartSamples.shift();
+        $("chartLatest").textContent = reading.value.toFixed(1) + " °C";
+        $("chartCount").textContent = chartSamples.length + " data";
+        drawTemperatureChart();
+      }
+
+      function getBaseTopic() {
+        const topic = publishTopicInput.value.trim().replace(/\/+$/, "");
+        const slash = topic.lastIndexOf("/");
+        return slash > 0 ? topic.slice(0, slash) : topic;
+      }
+
+      function updateDerivedTopics() {
+        const base = getBaseTopic();
+        $("relayTopicLabel").textContent = base + "/relay/set";
+        $("statusTopicLabel").textContent = base + "/status";
+        lwtState = "menunggu status";
+        $("lwtValue").textContent = lwtState;
+        $("lwtDot").className = "lwt-dot";
+      }
+
+      function validTopic(topic, allowWildcard) {
+        if (!topic || topic.startsWith("/") || topic.endsWith("/") || topic.includes("//")) return false;
+        if (allowWildcard) {
+          return topic.split("/").every((part, index, parts) => {
+            if (part === "#") return index === parts.length - 1;
+            if (part.includes("#")) return false;
+            return !part.includes("+") || part === "+";
+          });
+        }
+        return !topic.includes("+") && !topic.includes("#");
+      }
+
+      function getBrokerUrl() {
+        const url = new URL(brokerUrlInput.value.trim());
+        if (url.protocol !== "wss:" && url.protocol !== "ws:") {
+          throw new Error("URL harus menggunakan ws:// atau wss://.");
+        }
+        const port = Number(brokerPortInput.value);
+        if (!Number.isInteger(port) || port < 1 || port > 65535) {
+          throw new Error("Port harus berupa angka antara 1 dan 65535.");
+        }
+        url.port = String(port);
+        return url.toString();
+      }
+
+      function subscribeToTopics() {
+        if (!client || !client.connected) return;
+        const filter = subscribeTopicInput.value.trim();
+        if (!validTopic(filter, true)) {
+          addLog("INFO", "subscribe", "Topik wildcard tidak valid.", false);
+          return;
+        }
+        client.subscribe(filter, { qos: 0 }, (error) => {
+          if (error) {
+            addLog("ERROR", filter, error.message, false);
+            return;
+          }
+          addLog("SUB", filter, "Berhasil subscribe.", false);
+        });
+      }
+
+      function publish(topic, payload, retain) {
+        if (!client || !client.connected) return;
+        client.publish(topic, payload, { qos: 0, retain: Boolean(retain) }, (error) => {
+          if (error) {
+            addLog("ERROR", topic, error.message, false);
+            return;
+          }
+          addLog("PUB", topic, payload, true);
+        });
+      }
+
+      function publishTemperature() {
+        const topic = publishTopicInput.value.trim();
+        if (!validTopic(topic, false)) {
+          addLog("INFO", topic || "(kosong)", "Topik publisher tidak valid.", false);
+          return;
+        }
+        const value = Number(temperatureInput.value);
+        if (!Number.isFinite(value) || value < -10 || value > 60) {
+          addLog("INFO", topic, "Suhu harus antara -10 dan 60 °C.", false);
+          return;
+        }
+        publish(topic, JSON.stringify({ suhu: value, ts: Date.now() }), false);
+      }
+
+      function stopAutoPublish() {
+        if (autoTimer !== null) {
+          clearInterval(autoTimer);
+          autoTimer = null;
+        }
+        $("autoPublish").textContent = "Auto-Publish · 3 dtk";
+        $("autoPublish").classList.remove("danger");
+      }
+
+      function disconnect() {
+        if (!client) return;
+        stopAutoPublish();
+        const activeClient = client;
+        const statusTopic = getBaseTopic() + "/status";
+        if (activeClient.connected) {
+          activeClient.publish(statusTopic, "offline", { qos: 1, retain: true }, () => {
+            activeClient.end(false);
+          });
+        } else {
+          activeClient.end(true);
+        }
+      }
+
+      $("randomClient").addEventListener("click", () => {
+        clientIdInput.value = makeClientId();
+      });
+
+      $("connectButton").addEventListener("click", () => {
+        if (typeof mqtt === "undefined") {
+          setConnectionState("disconnected", "Library MQTT tidak termuat");
+          addLog("ERROR", "CDN", "MQTT.js tidak termuat. Periksa koneksi internet atau CDN.", false);
+          return;
+        }
+        let url;
+        try {
+          url = getBrokerUrl();
+        } catch (error) {
+          addLog("ERROR", "broker", error.message, false);
+          return;
+        }
+        const clientId = clientIdInput.value.trim();
+        if (!clientId) {
+          addLog("ERROR", "clientId", "Client ID tidak boleh kosong.", false);
+          return;
+        }
+
+        setConnectionState("", "Menghubungkan...");
+        $("connectButton").disabled = true;
+        addLog("INFO", url, "Menghubungkan sebagai " + clientId, false);
+        const statusTopic = getBaseTopic() + "/status";
+        try {
+          client = mqtt.connect(url, {
+            clientId,
+            clean: true,
+            connectTimeout: 10000,
+            reconnectPeriod: 0,
+            keepalive: 30,
+            will: { topic: statusTopic, payload: "offline", qos: 1, retain: true },
+          });
+        } catch (error) {
+          client = null;
+          setConnected(false);
+          setConnectionState("disconnected", "Gagal menghubungkan");
+          addLog("ERROR", url, error.message, false);
+          return;
+        }
+
+        client.on("connect", () => {
+          setConnectionState("connected", "Terhubung");
+          setConnected(true);
+          addLog("INFO", url, "Koneksi MQTT WebSocket aktif.", false);
+          subscribeToTopics();
+          publish(statusTopic, "online", true);
+        });
+        client.on("close", () => {
+          setConnectionState("disconnected", "Terputus");
+          setConnected(false);
+          if (client === null) return;
+          addLog("INFO", url, "Koneksi ditutup.", false);
+        });
+        client.on("offline", () => {
+          setConnectionState("disconnected", "Broker offline");
+          setConnected(false);
+        });
+        client.on("error", (error) => {
+          setConnectionState("disconnected", "Koneksi bermasalah");
+          addLog("ERROR", url, error.message, false);
+        });
+        client.on("message", (topic, payload) => {
+          const message = typeof payload === "string" ? payload : new TextDecoder().decode(payload);
+          addLog("SUB", topic, message, false);
+          setLwt(message, topic);
+          recordTemperature(topic, message);
+        });
+      });
+
+      $("disconnectButton").addEventListener("click", disconnect);
+      $("subscribeButton").addEventListener("click", subscribeToTopics);
+      $("publishOnce").addEventListener("click", publishTemperature);
+      $("autoPublish").addEventListener("click", () => {
+        if (autoTimer !== null) {
+          stopAutoPublish();
+          return;
+        }
+        publishTemperature();
+        autoTimer = setInterval(publishTemperature, 3000);
+        $("autoPublish").textContent = "Hentikan Auto-Publish";
+        $("autoPublish").classList.add("danger");
+      });
+      $("relayOn").addEventListener("click", () => publish(getBaseTopic() + "/relay/set", "ON", false));
+      $("relayOff").addEventListener("click", () => publish(getBaseTopic() + "/relay/set", "OFF", false));
+      $("clearLog").addEventListener("click", () => {
+        $("messageLog").replaceChildren();
+        logRows = 0;
+        $("logCount").textContent = "0 pesan";
+        const empty = document.createElement("div");
+        empty.className = "empty-log";
+        empty.textContent = "Log dibersihkan. Pesan baru akan tampil di sini.";
+        $("messageLog").append(empty);
+      });
+
+      temperatureRange.addEventListener("input", () => {
+        temperatureInput.value = Number(temperatureRange.value).toFixed(1);
+        $("temperatureValue").textContent = temperatureInput.value + " °C";
+      });
+      temperatureInput.addEventListener("input", () => {
+        const value = Number(temperatureInput.value);
+        if (Number.isFinite(value) && value >= -10 && value <= 60) {
+          temperatureRange.value = String(value);
+          $("temperatureValue").textContent = value.toFixed(1) + " °C";
+        }
+      });
+      publishTopicInput.addEventListener("input", updateDerivedTopics);
+      window.addEventListener("resize", drawTemperatureChart);
+      if ("ResizeObserver" in window) {
+        new ResizeObserver(drawTemperatureChart).observe(chartCanvas.parentElement);
+      }
+      drawTemperatureChart();
+      window.addEventListener("beforeunload", () => {
+        stopAutoPublish();
+        if (client) client.end(true);
+      });
+    })();
+  </script>
+</body>
+</html>

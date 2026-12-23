@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#101827">
+    <title>ESP32 IoT Dashboard</title>
+    <link rel="stylesheet" href="/styles.css">
+  </head>
+  <body>
+    <main class="shell">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">MONITORING & CONTROL</p>
+          <h1>ESP32 <span>IoT Dashboard</span></h1>
+        </div>
+        <div class="connection"><span id="connection-dot" class="dot"></span><span id="connection-text">Menghubungkan...</span></div>
+      </header>
+
+      <section class="device-bar panel">
+        <div>
+          <p class="eyebrow">PERANGKAT AKTIF</p>
+          <label for="device-id">Device ID</label>
+        </div>
+        <input id="device-id" value="esp32-01" maxlength="32" aria-label="Device ID">
+        <span id="device-status" class="device-status">Belum ada data</span>
+      </section>
+
+      <section class="metrics" aria-label="Data sensor">
+        <article class="metric panel">
+          <div class="metric-title"><span class="metric-icon temperature">°</span><span>Suhu</span></div>
+          <p class="metric-value"><span id="temperature">--.-</span><small>°C</small></p>
+          <p class="metric-note">Sensor DHT22</p>
+        </article>
+        <article class="metric panel">
+          <div class="metric-title"><span class="metric-icon humidity">%</span><span>Kelembapan</span></div>
+          <p class="metric-value"><span id="humidity">--</span><small>%</small></p>
+          <p class="metric-note">Sensor DHT22</p>
+        </article>
+        <article class="metric panel relay-card">
+          <div class="metric-title"><span class="metric-icon relay">↯</span><span>Relay</span></div>
+          <p id="relay-state" class="metric-value relay-value">OFF</p>
+          <button id="relay-toggle" type="button" disabled>Kontrol relay</button>
+        </article>
+      </section>
+
+      <section class="chart-panel panel">
+        <div class="section-heading">
+          <div><p class="eyebrow">REAL-TIME</p><h2>Riwayat sensor</h2></div>
+          <span id="last-updated">Menunggu data ESP32</span>
+        </div>
+        <div class="chart-legend"><span><i class="legend-temp"></i>Suhu (°C)</span><span><i class="legend-hum"></i>Kelembapan (%)</span></div>
+        <div class="chart-wrap"><canvas id="sensor-chart" aria-label="Grafik suhu dan kelembapan"></canvas></div>
+      </section>
+      <footer>ESP32-WROOM-32 <span>·</span> MQTT Mosquitto <span>·</span> Dashboard lokal</footer>
+      <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    </main>
+    <script src="/socket.io/socket.io.js"></script>
+    <script src="/vendor/chart.umd.js"></script>
+    <script src="/app.js"></script>
+  </body>
+</html>
